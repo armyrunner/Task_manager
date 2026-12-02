@@ -122,6 +122,11 @@ class ProductivityApp(ctk.CTk):
         settingIcon = self.createIcon(OutlineIcon.SETTINGS)
         taskIcon = self.createIcon(OutlineIcon.LIST_CHECK)
         goalIcon = self.createIcon(OutlineIcon.STAR)
+        dashboardIcon = self.createIcon(OutlineIcon.DASHBOARD)
+        goalDashboardIcon = self.createIcon(OutlineIcon.NOTES)
+        helpIcon = self.createIcon(OutlineIcon.HELP_CIRCLE)
+        aboutIcon = self.createIcon(OutlineIcon.INFO_CIRCLE)
+
         # File DropDown Menu
         fileBtn = self.menu.add_cascade("File")
         fileDRDW = CustomDropdownMenu(widget=fileBtn)
@@ -136,15 +141,15 @@ class ProductivityApp(ctk.CTk):
         #View DropDown Menu 
         viewBtn = self.menu.add_cascade("View")
         viewDRDW = CustomDropdownMenu(widget=viewBtn)
-        viewDRDW.add_option(option="Dashboard ",command=lambda: self.navigation.select("dashboard"))
-        viewDRDW.add_option(option="Task Manager ",command=lambda: self.navigation.select("tasks"))
-        viewDRDW.add_option(option="Goals",command=lambda: self.navigation.select("goals")) 
+        viewDRDW.add_option(option="Dashboard ",icon=dashboardIcon,command=lambda: self.navigation.select("dashboard"))
+        viewDRDW.add_option(option="Task Manager ",icon=taskIcon,command=lambda: self.navigation.select("tasks"))
+        viewDRDW.add_option(option="Goals",icon=goalDashboardIcon,command=lambda: self.navigation.select("goals")) 
 
         #Help DropDown Menu 
         helpBtn = self.menu.add_cascade("Help")
         helpDRDW = CustomDropdownMenu(widget=helpBtn)
-        helpDRDW.add_option(option="Help ",command=self._newTask)
-        helpDRDW.add_option(option="About ",command=self._about)
+        helpDRDW.add_option(option="Help ",icon=helpIcon,command=self._newTask)
+        helpDRDW.add_option(option="About ",icon=aboutIcon,command=self._about)
 
     def switchView(self, key:str) -> None:
         if key == self.activeView:
