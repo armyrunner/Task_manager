@@ -1,11 +1,13 @@
 -- Task Table
 CREATE TABLE IF NOT EXISTS initial_tasks(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_name TEXT,
     task_description TEXT,
     due_date TEXT,
     start_date TEXT,
     finish_date TEXT,
     status TEXT,
+    priority TEXT,
     notes TEXT
     );
 
@@ -13,11 +15,13 @@ CREATE TABLE IF NOT EXISTS initial_tasks(
 CREATE TABLE IF NOT EXISTS completed_tasks(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     task_id INTEGER,
+    task_name TEXT,
     task_description TEXT,
     due_date TEXT,
     start_date TEXT,
     finish_date TEXT,
     status TEXT,
+    priority TEXT,
     notes TEXT
     );
 
