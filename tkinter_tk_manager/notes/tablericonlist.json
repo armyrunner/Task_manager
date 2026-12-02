@@ -1,0 +1,84 @@
+
+{
+  "files_and_folders": [
+    "FILE",
+    "FILE_PLUS",
+    "FILE_TEXT",
+    "FILE_EXPORT",
+    "FOLDER",
+    "FOLDER_OPEN",
+    "FOLDER_PLUS",
+    "DEVICE_FLOPPY",
+    "TRASH",
+    "COPY",
+    "CLIPBOARD",
+    "SCISSORS"
+  ],
+  "navigation": [
+    "HOME",
+    "DASHBOARD",
+    "MENU_2",
+    "ARROW_LEFT",
+    "ARROW_RIGHT",
+    "CHEVRON_DOWN",
+    "CHEVRON_UP",
+    "SEARCH",
+    "BELL",
+    "LOGOUT"
+  ],
+  "user_and_account": [
+    "USER",
+    "USERS",
+    "USER_PLUS",
+    "USER_CIRCLE",
+    "LOCK",
+    "LOCK_OPEN",
+    "KEY",
+    "SHIELD"
+  ],
+  "productivity_and_tasks": [
+    "CALENDAR",
+    "CALENDAR_EVENT",
+    "CHECK",
+    "CHECKS",
+    "CHECKBOX",
+    "CLOCK",
+    "TIMER",
+    "LIST_CHECK",
+    "CHECKLIST",
+    "CLIPBOARD_LIST",
+    "CLIPBOARD_CHECK",
+    "LIST",
+    "TARGET",
+    "CIRCLE_CHECK",
+    "NOTES",
+    "BOOKMARK",
+    "STAR"
+  ],
+  "application_settings": [
+    "SETTINGS",
+    "SETTINGS_2",
+    "SETTINGS_COG",
+    "ADJUSTMENTS_COG",
+    "SUN",
+    "MOON",
+    "DEVICE_DESKTOP",
+    "PALETTE",
+    "LAYOUT",
+    "TOGGLE_LEFT",
+    "TOGGLE_RIGHT",
+    "INFO_CIRCLE",
+    "HELP_CIRCLE"
+  ],
+  "editing": [
+    "EDIT",
+    "PENCIL",
+    "PLUS",
+    "MINUS",
+    "X",
+    "CHECK",
+    "FILTER",
+    "SORT_ASCENDING",
+    "SORT_DESCENDING"
+  ]
+}

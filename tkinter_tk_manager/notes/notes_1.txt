@@ -1,0 +1,1353 @@
+Let's bring everything together into one organized application. We'll structure it as a Personal Productivity Management System, rather than just a task manager.
+
+The version below includes:
+
+- Home dashboard with productivity statistics.
+- Task category dropdown using your existing categories.
+- Task status dropdown: All Tasks, In Progress, Completed.
+- Goals dropdown: Short-Term, Mid-Term, Long-Term.
+- Shared Add, Update, and Delete buttons.
+- Separate task and goal tables.
+- Generate PDF functionality for the selected table.
+- Home button in the bottom-right corner.
+- SQLite database so tasks and goals persist after closing the application.
+
+I'm keeping your `customtkinter`, `Button`, and `DropDown` components. I'll also make the database independent of the interface so you can expand the application later.
+
+## 1. Project structure
+
+Create this structure:
+
+text
+
+```text
+productivity_app/
+│
+├── main.py
+│
+├── database/
+│   ├── __init__.py
+│   └── database.py
+│
+└── ui/
+    ├── __init__.py
+    │
+    ├── components/
+    │   ├── __init__.py
+    │   ├── button.py
+    │   ├── dropdown.py
+    │   ├── sidebar.py
+    │   └── goals_model.py
+    │
+    └── views/
+        ├── __init__.py
+        ├── dashboard.py
+        └── table_view.py
+```
+
+Install the dependencies:
+
+bash
+
+```bash
+pip install customtkinter pytablericons reportlab
+```
+
+## 2. Database – `database/database.py`
+
+This file manages all task and goal records. Tasks and goals are stored separately, with their own fields and categories.
+
+python
+
+```python
+
+import sqlite3
+
+
+class Database:
+
+    def __init__(self, db_name="productivity.db"):
+        self.conn = sqlite3.connect(db_name)
+        self.conn.row_factory = sqlite3.Row
+        self.create_tables()
+
+    def create_tables(self):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                description TEXT,
+                category TEXT,
+                due_date TEXT,
+                priority TEXT,
+                status TEXT DEFAULT 'In Progress'
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS goals (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                description TEXT,
+                category TEXT,
+                target_date TEXT,
+                status TEXT DEFAULT 'Not Started'
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS categories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT UNIQUE NOT NULL
+            )
+        """)
+
+        for category in ["School", "Work", "Personal"]:
+            cursor.execute(
+                "INSERT OR IGNORE INTO categories (name) VALUES (?)",
+                (category,)
+            )
+
+        self.conn.commit()
+
+    # ---------------- TASKS ----------------
+
+    def add_task(self, data):
+        self.conn.execute("""
+            INSERT INTO tasks
+            (name, description, category, due_date, priority, status)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, data)
+        self.conn.commit()
+
+    def update_task(self, task_id, data):
+        self.conn.execute("""
+            UPDATE tasks
+            SET name=?, description=?, category=?,
+                due_date=?, priority=?, status=?
+            WHERE id=?
+        """, (*data, task_id))
+        self.conn.commit()
+
+    def delete_task(self, task_id):
+        self.conn.execute(
+            "DELETE FROM tasks WHERE id=?", (task_id,)
+        )
+        self.conn.commit()
+
+    def get_tasks(self, category="All Categories",
+                  status="All Tasks"):
+
+        query = "SELECT * FROM tasks WHERE 1=1"
+        params = []
+
+        if category != "All Categories":
+            query += " AND category=?"
+            params.append(category)
+
+        if status != "All Tasks":
+            query += " AND status=?"
+            params.append(status)
+
+        query += " ORDER BY due_date"
+
+        return self.conn.execute(query, params).fetchall()
+
+    # ---------------- GOALS ----------------
+
+    def add_goal(self, data):
+        self.conn.execute("""
+            INSERT INTO goals
+            (name, description, category, target_date, status)
+            VALUES (?, ?, ?, ?, ?)
+        """, data)
+        self.conn.commit()
+
+    def update_goal(self, goal_id, data):
+        self.conn.execute("""
+            UPDATE goals
+            SET name=?, description=?, category=?,
+                target_date=?, status=?
+            WHERE id=?
+        """, (*data, goal_id))
+        self.conn.commit()
+
+    def delete_goal(self, goal_id):
+        self.conn.execute(
+            "DELETE FROM goals WHERE id=?", (goal_id,)
+        )
+        self.conn.commit()
+
+    def get_goals(self, category="Short-Term Goals"):
+
+        return self.conn.execute("""
+            SELECT * FROM goals
+            WHERE category=?
+            ORDER BY target_date
+        """, (category,)).fetchall()
+
+    # ---------------- CATEGORIES ----------------
+
+    def get_categories(self):
+        rows = self.conn.execute(
+            "SELECT name FROM categories ORDER BY name"
+        ).fetchall()
+
+        return [row["name"] for row in rows]
+
+    def add_category(self, name):
+        self.conn.execute(
+            "INSERT OR IGNORE INTO categories (name) VALUES (?)",
+            (name,)
+        )
+        self.conn.commit()
+
+    # ---------------- DASHBOARD ----------------
+
+    def get_dashboard_stats(self):
+
+        tasks = self.conn.execute("""
+            SELECT
+                COUNT(*) AS total,
+                SUM(CASE WHEN status='Completed' THEN 1 ELSE 0 END) AS completed
+            FROM tasks
+        """).fetchone()
+
+        goals = self.conn.execute("""
+            SELECT
+                COUNT(*) AS total,
+                SUM(CASE WHEN status='Completed' THEN 1 ELSE 0 END) AS completed
+            FROM goals
+        """).fetchone()
+
+        return {
+            "total_tasks": tasks["total"] or 0,
+            "completed_tasks": tasks["completed"] or 0,
+            "total_goals": goals["total"] or 0,
+            "completed_goals": goals["completed"] or 0
+        }
+
+    def close(self):
+        self.conn.close()
+```
+
+## 3. Button component – `ui/components/button.py`
+
+This makes your custom button reusable.
+
+python
+
+```python
+
+import customtkinter as ctk
+
+
+class Button(ctk.CTkButton):
+
+    def __init__(
+        self,
+        parent,
+        text,
+        command=None,
+        image=None,
+        color="#3498DB",
+        h_color="#2980B9",
+        **kwargs
+    ):
+
+        super().__init__(
+            parent,
+            text=text,
+            command=command,
+            image=image,
+            fg_color=color,
+            hover_color=h_color,
+            corner_radius=6,
+            height=40,
+            **kwargs
+        )
+```
+
+## 4. Dropdown component – `ui/components/dropdown.py`
+
+This keeps the same interface as your existing `DropDown` component.
+
+python
+
+```python
+
+import customtkinter as ctk
+
+
+class DropDown(ctk.CTkOptionMenu):
+
+    def __init__(
+        self,
+        parent,
+        values,
+        command=None,
+        fg_color="#FFFFFF",
+        text_color="#000000",
+        button_color="#D3D3D3",
+        button_hover_color="#BEBEBE",
+        dropdown_fg_color="#FFFFFF",
+        dropdown_text_color="#000000",
+        **kwargs
+    ):
+
+        super().__init__(
+            parent,
+            values=values,
+            command=command,
+            fg_color=fg_color,
+            text_color=text_color,
+            button_color=button_color,
+            button_hover_color=button_hover_color,
+            dropdown_fg_color=dropdown_fg_color,
+            dropdown_text_color=dropdown_text_color,
+            width=195,
+            **kwargs
+        )
+```
+
+## 5. Table view – `ui/views/table_view.py`
+
+This is the reusable table for both Tasks and Goals. It handles displaying records, selecting them, editing, deleting, and exporting the currently displayed records to PDF.
+
+python
+
+```python
+
+import customtkinter as ctk
+from tkinter import ttk, filedialog, messagebox
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import landscape, letter
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle
+
+
+class TableView(ctk.CTkFrame):
+
+    def __init__(self, parent, app, section, records):
+        super().__init__(parent, fg_color="transparent")
+
+        self.app = app
+        self.section = section
+        self.records = records
+
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(1, weight=1)
+
+        heading = ctk.CTkLabel(
+            self,
+            text=section,
+            font=("Arial", 24, "bold")
+        )
+        heading.grid(row=0, column=0, pady=15)
+
+        table_frame = ctk.CTkFrame(self)
+        table_frame.grid(
+            row=1, column=0,
+            sticky="nsew",
+            padx=15, pady=10
+        )
+
+        if section == "Tasks":
+            self.columns = (
+                "ID", "Name", "Description",
+                "Category", "Due Date", "Priority", "Status"
+            )
+        else:
+            self.columns = (
+                "ID", "Name", "Description",
+                "Category", "Target Date", "Status"
+            )
+
+        self.tree = ttk.Treeview(
+            table_frame,
+            columns=self.columns,
+            show="headings",
+            selectmode="browse"
+        )
+
+        for column in self.columns:
+            self.tree.heading(column, text=column)
+            self.tree.column(
+                column,
+                width=125,
+                minwidth=80,
+                anchor="center"
+            )
+
+        scrollbar = ttk.Scrollbar(
+            table_frame,
+            orient="vertical",
+            command=self.tree.yview
+        )
+
+        self.tree.configure(yscrollcommand=scrollbar.set)
+
+        self.tree.pack(
+            side="left", fill="both", expand=True
+        )
+
+        scrollbar.pack(side="right", fill="y")
+
+        self.load_records()
+
+        self.pdf_button = ctk.CTkButton(
+            self,
+            text="Generate PDF",
+            command=self.generate_pdf,
+            fg_color="#3498DB",
+            hover_color="#2980B9",
+            height=40
+        )
+
+        self.pdf_button.grid(
+            row=2, column=0,
+            sticky="e",
+            padx=20, pady=20
+        )
+
+    def load_records(self):
+
+        self.tree.delete(*self.tree.get_children())
+
+        for record in self.records:
+            values = tuple(record[column.lower().replace(" ", "_")]
+                           for column in self.columns)
+
+            self.tree.insert("", "end", values=values)
+
+    def get_selected_id(self):
+
+        selected = self.tree.selection()
+
+        if not selected:
+            messagebox.showwarning(
+                "Selection Required",
+                "Please select a record first."
+            )
+            return None
+
+        return self.tree.item(
+            selected[0], "values"
+        )[0]
+
+    def generate_pdf(self):
+
+        path = filedialog.asksaveasfilename(
+            defaultextension=".pdf",
+            filetypes=[("PDF Files", "*.pdf")],
+            initialfile=f"{self.section}_Report.pdf"
+        )
+
+        if not path:
+            return
+
+        data = [list(self.columns)]
+
+        for item in self.tree.get_children():
+            data.append(list(self.tree.item(item, "values")))
+
+        try:
+            pdf = SimpleDocTemplate(
+                path,
+                pagesize=landscape(letter)
+            )
+
+            table = Table(data, repeatRows=1)
+
+            table.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0),
+                 colors.HexColor("#3498DB")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("PADDING", (0, 0), (-1, -1), 7),
+            ]))
+
+            pdf.build([table])
+
+            messagebox.showinfo(
+                "Success",
+                "PDF generated successfully."
+            )
+
+        except Exception as error:
+            messagebox.showerror(
+                "PDF Error", str(error)
+            )
+```
+
+Note: The table uses the database column names directly. The `ID` column is retained for selecting and updating records, but you can hide it visually later.
+
+## 6. Sidebar – `ui/components/sidebar.py`
+
+This is the main navigation panel. It contains the two task filters, the goals dropdown, and the shared action buttons.
+
+python
+
+```python
+
+import customtkinter as ctk
+
+from ui.components.button import Button
+from ui.components.dropdown import DropDown
+
+
+class SideBar:
+
+    def __init__(self, parent, app):
+
+        self.parent = parent
+        self.app = app
+
+        self.frame = ctk.CTkFrame(
+            parent,
+            width=230,
+            corner_radius=0,
+            fg_color="#1E1E2E"
+        )
+
+        self.frame.grid(
+            row=0, column=0,
+            sticky="nsew"
+        )
+
+        self.frame.grid_propagate(False)
+
+        self.frame.grid_columnconfigure(0, weight=1)
+        self.frame.grid_rowconfigure(9, weight=1)
+
+        # Logo
+        self.logo_frame = ctk.CTkFrame(
+            self.frame,
+            height=75,
+            fg_color="#364456",
+            corner_radius=0
+        )
+
+        self.logo_frame.grid(
+            row=0, column=0,
+            sticky="ew",
+            padx=10, pady=10
+        )
+
+        self.logo_frame.grid_propagate(False)
+
+        ctk.CTkLabel(
+            self.logo_frame,
+            text="PRODUCTIVITY",
+            font=("Arial", 18, "bold"),
+            text_color="white"
+        ).place(relx=0.5, rely=0.5, anchor="center")
+
+        # ---------------- TASKS ----------------
+
+        ctk.CTkLabel(
+            self.frame,
+            text="TASKS",
+            font=("Arial", 15, "bold"),
+            text_color="white"
+        ).grid(row=1, column=0, sticky="w", padx=15, pady=(15, 5))
+
+        categories = [
+            "All Categories"
+        ] + self.app.db.get_categories()
+
+        self.current_task = DropDown(
+            parent=self.frame,
+            values=categories,
+            command=self.filter_category
+        )
+
+        self.current_task.set("All Categories")
+
+        self.current_task.grid(
+            row=2, column=0,
+            padx=10, pady=5,
+            sticky="ew"
+        )
+
+        self.task_status = DropDown(
+            parent=self.frame,
+            values=[
+                "All Tasks",
+                "In Progress",
+                "Completed"
+            ],
+            command=self.filter_status
+        )
+
+        self.task_status.set("All Tasks")
+
+        self.task_status.grid(
+            row=3, column=0,
+            padx=10, pady=5,
+            sticky="ew"
+        )
+
+        # ---------------- GOALS ----------------
+
+        ctk.CTkLabel(
+            self.frame,
+            text="GOALS",
+            font=("Arial", 15, "bold"),
+            text_color="white"
+        ).grid(row=4, column=0, sticky="w", padx=15, pady=(20, 5))
+
+        self.current_goal = DropDown(
+            parent=self.frame,
+            values=[
+                "Short-Term Goals",
+                "Mid-Term Goals",
+                "Long-Term Goals"
+            ],
+            command=self.filter_goals
+        )
+
+        self.current_goal.set("Short-Term Goals")
+
+        self.current_goal.grid(
+            row=5, column=0,
+            padx=10, pady=5,
+            sticky="ew"
+        )
+
+        # ---------------- ACTION BUTTONS ----------------
+
+        self.add_button = Button(
+            self.frame,
+            text="Add",
+            command=self.app.add_record,
+            color="#3498DB"
+        )
+
+        self.update_button = Button(
+            self.frame,
+            text="Update",
+            command=self.app.update_record,
+            color="#27AE60",
+            h_color="#1E8449"
+        )
+
+        self.delete_button = Button(
+            self.frame,
+            text="Delete",
+            command=self.app.delete_record,
+            color="#E74C3C",
+            h_color="#C0392B"
+        )
+
+        self.add_button.grid(
+            row=6, column=0,
+            padx=10, pady=(20, 5), sticky="ew"
+        )
+
+        self.update_button.grid(
+            row=7, column=0,
+            padx=10, pady=5, sticky="ew"
+        )
+
+        self.delete_button.grid(
+            row=8, column=0,
+            padx=10, pady=5, sticky="ew"
+        )
+
+        # Exit
+        self.exit_button = Button(
+            self.frame,
+            text="EXIT",
+            command=self.app.close_app,
+            color="#E74C3C",
+            h_color="#C0392B"
+        )
+
+        self.exit_button.grid(
+            row=10, column=0,
+            padx=10, pady=15,
+            sticky="ew"
+        )
+
+    # ---------------- FILTER CALLBACKS ----------------
+
+    def filter_category(self, category):
+        self.app.show_tasks(category=category)
+
+    def filter_status(self, status):
+        self.app.show_tasks(status=status)
+
+    def filter_goals(self, category):
+        self.app.show_goals(category)
+```
+
+## 7. Dashboard – `ui/views/dashboard.py`
+
+The Home screen displays an overview of the user's tasks and goals.
+
+python
+
+```python
+
+import customtkinter as ctk
+
+
+class Dashboard(ctk.CTkFrame):
+
+    def __init__(self, parent, db):
+
+        super().__init__(
+            parent,
+            fg_color="transparent"
+        )
+
+        self.db = db
+
+        self.grid_columnconfigure((0, 1), weight=1)
+
+        ctk.CTkLabel(
+            self,
+            text="Welcome to Your Productivity Dashboard",
+            font=("Arial", 25, "bold")
+        ).grid(
+            row=0, column=0, columnspan=2,
+            pady=30
+        )
+
+        self.stats = self.db.get_dashboard_stats()
+
+        self.create_card(
+            "Total Tasks",
+            self.stats["total_tasks"],
+            1, 0
+        )
+
+        self.create_card(
+            "Completed Tasks",
+            self.stats["completed_tasks"],
+            1, 1
+        )
+
+        self.create_card(
+            "Total Goals",
+            self.stats["total_goals"],
+            2, 0
+        )
+
+        self.create_card(
+            "Completed Goals",
+            self.stats["completed_goals"],
+            2, 1
+        )
+
+    def create_card(self, title, value, row, column):
+
+        card = ctk.CTkFrame(
+            self,
+            corner_radius=12,
+            fg_color="#29394A"
+        )
+
+        card.grid(
+            row=row, column=column,
+            padx=20, pady=20,
+            sticky="nsew"
+        )
+
+        ctk.CTkLabel(
+            card,
+            text=title,
+            font=("Arial", 16),
+            text_color="white"
+        ).pack(pady=(20, 5))
+
+        ctk.CTkLabel(
+            card,
+            text=str(value),
+            font=("Arial", 30, "bold"),
+            text_color="#3498DB"
+        ).pack(pady=(5, 20))
+```
+
+## 8. Main application – `main.py`
+
+This file connects the database, sidebar, dashboard, task table, and goal table.
+
+It also manages the Add, Update, and Delete forms.
+
+python
+
+```python
+
+import customtkinter as ctk
+from tkinter import messagebox
+
+from database.database import Database
+
+from ui.components.sidebar import SideBar
+from ui.views.dashboard import Dashboard
+from ui.views.table_view import TableView
+
+
+class ProductivityApp(ctk.CTk):
+
+    def __init__(self):
+
+        super().__init__()
+
+        self.title("Personal Productivity Manager")
+        self.geometry("1200x750")
+        self.minsize(950, 600)
+
+        ctk.set_appearance_mode("dark")
+        ctk.set_default_color_theme("blue")
+
+        # Database
+        self.db = Database()
+
+        # Current application state
+        self.active_section = "home"
+        self.current_category = "All Categories"
+        self.current_status = "All Tasks"
+        self.current_goal_category = "Short-Term Goals"
+
+        self.current_view = None
+
+        # Main layout
+        self.grid_columnconfigure(1, weight=1)
+        self.grid_rowconfigure(0, weight=1)
+
+        # Sidebar
+        self.sidebar = SideBar(self, self)
+
+        # Main content frame
+        self.content_frame = ctk.CTkFrame(
+            self,
+            corner_radius=0,
+            fg_color="#F4F6F8"
+        )
+
+        self.content_frame.grid(
+            row=0, column=1,
+            sticky="nsew"
+        )
+
+        self.content_frame.grid_columnconfigure(0, weight=1)
+        self.content_frame.grid_rowconfigure(0, weight=1)
+
+        # Home button
+        self.home_button = ctk.CTkButton(
+            self.content_frame,
+            text="⌂ Home",
+            command=self.show_home,
+            fg_color="#3498DB",
+            hover_color="#2980B9",
+            width=110,
+            height=40
+        )
+
+        self.home_button.place(
+            relx=1.0,
+            rely=1.0,
+            anchor="se",
+            x=-20,
+            y=-20
+        )
+
+        self.show_home()
+
+    # ---------------- VIEW MANAGEMENT ----------------
+
+    def clear_view(self):
+
+        if self.current_view is not None:
+            self.current_view.destroy()
+            self.current_view = None
+
+    def show_home(self):
+
+        self.active_section = "home"
+
+        self.clear_view()
+
+        self.current_view = Dashboard(
+            self.content_frame,
+            self.db
+        )
+
+        self.current_view.grid(
+            row=0, column=0,
+            sticky="nsew",
+            padx=25, pady=25
+        )
+
+        self.home_button.lift()
+
+    def show_tasks(self, category=None, status=None):
+
+        self.active_section = "tasks"
+
+        if category is not None:
+            self.current_category = category
+
+        if status is not None:
+            self.current_status = status
+
+        self.clear_view()
+
+        records = self.db.get_tasks(
+            self.current_category,
+            self.current_status
+        )
+
+        self.current_view = TableView(
+            self.content_frame,
+            self,
+            "Tasks",
+            records
+        )
+
+        self.current_view.grid(
+            row=0, column=0,
+            sticky="nsew",
+            padx=20, pady=20
+        )
+
+        self.home_button.lift()
+
+    def show_goals(self, category):
+
+        self.active_section = "goals"
+        self.current_goal_category = category
+
+        self.clear_view()
+
+        records = self.db.get_goals(category)
+
+        self.current_view = TableView(
+            self.content_frame,
+            self,
+            category,
+            records
+        )
+
+        self.current_view.grid(
+            row=0, column=0,
+            sticky="nsew",
+            padx=20, pady=20
+        )
+
+        self.home_button.lift()
+
+    # ---------------- ADD RECORD ----------------
+
+    def add_record(self):
+        self.open_record_form()
+
+    # ---------------- UPDATE RECORD ----------------
+
+    def update_record(self):
+
+        if not isinstance(self.current_view, TableView):
+            messagebox.showwarning(
+                "Select a Section",
+                "Please select Tasks or Goals first."
+            )
+            return
+
+        selected = self.current_view.tree.selection()
+
+        if not selected:
+            messagebox.showwarning(
+                "Select Record",
+                "Please select a record to update."
+            )
+            return
+
+        values = self.current_view.tree.item(
+            selected[0], "values"
+        )
+
+        self.open_record_form(
+            record_id=values[0],
+            values=values
+        )
+
+    # ---------------- DELETE RECORD ----------------
+
+    def delete_record(self):
+
+        if not isinstance(self.current_view, TableView):
+            messagebox.showwarning(
+                "Select a Section",
+                "Please select Tasks or Goals first."
+            )
+            return
+
+        selected = self.current_view.tree.selection()
+
+        if not selected:
+            messagebox.showwarning(
+                "Select Record",
+                "Please select a record to delete."
+            )
+            return
+
+        values = self.current_view.tree.item(
+            selected[0], "values"
+        )
+
+        confirm = messagebox.askyesno(
+            "Confirm Delete",
+            "Are you sure you want to delete this record?"
+        )
+
+        if not confirm:
+            return
+
+        record_id = int(values[0])
+
+        if self.active_section == "tasks":
+
+            self.db.delete_task(record_id)
+
+            self.show_tasks()
+
+        elif self.active_section == "goals":
+
+            self.db.delete_goal(record_id)
+
+            self.show_goals(self.current_goal_category)
+
+    # ---------------- ADD / UPDATE FORM ----------------
+
+    def open_record_form(self, record_id=None, values=None):
+
+        is_task = self.active_section == "tasks"
+
+        if not is_task and self.active_section != "goals":
+            messagebox.showinfo(
+                "Choose a Section",
+                "Please select Tasks or Goals before adding a record."
+            )
+            return
+
+        form = ctk.CTkToplevel(self)
+
+        form.title(
+            "Update " if record_id else "Add "
+            + ("Task" if is_task else "Goal")
+        )
+
+        form.geometry("450x620")
+        form.resizable(False, False)
+        form.transient(self)
+        form.grab_set()
+
+        ctk.CTkLabel(
+            form,
+            text="Update Task" if record_id and is_task
+            else "Add Task" if is_task
+            else "Update Goal" if record_id
+            else "Add Goal",
+            font=("Arial", 24, "bold")
+        ).pack(pady=20)
+
+        # Name
+        ctk.CTkLabel(form, text="Name").pack(pady=(8, 3))
+
+        name_entry = ctk.CTkEntry(
+            form, width=350,
+            placeholder_text="Enter name"
+        )
+        name_entry.pack()
+
+        # Description
+        ctk.CTkLabel(form, text="Description").pack(pady=(12, 3))
+
+        description_entry = ctk.CTkTextbox(
+            form, width=350, height=90
+        )
+        description_entry.pack()
+
+        # Category
+        ctk.CTkLabel(form, text="Category").pack(pady=(12, 3))
+
+        if is_task:
+
+            category_values = self.db.get_categories()
+
+            category_menu = ctk.CTkOptionMenu(
+                form,
+                values=category_values,
+                width=350
+            )
+
+            category_menu.set(
+                values[3] if values else
+                (self.current_category
+                 if self.current_category != "All Categories"
+                 else category_values[0])
+            )
+
+        else:
+
+            category_values = [
+                "Short-Term Goals",
+                "Mid-Term Goals",
+                "Long-Term Goals"
+            ]
+
+            category_menu = ctk.CTkOptionMenu(
+                form,
+                values=category_values,
+                width=350
+            )
+
+            category_menu.set(
+                values[3] if values else self.current_goal_category
+            )
+
+        category_menu.pack()
+
+        # Date
+        date_label = "Due Date" if is_task else "Target Date"
+
+        ctk.CTkLabel(
+            form, text=date_label
+        ).pack(pady=(12, 3))
+
+        date_entry = ctk.CTkEntry(
+            form,
+            width=350,
+            placeholder_text="YYYY-MM-DD"
+        )
+        date_entry.pack()
+
+        # Task priority
+        if is_task:
+
+            ctk.CTkLabel(
+                form, text="Priority"
+            ).pack(pady=(12, 3))
+
+            priority_menu = ctk.CTkOptionMenu(
+                form,
+                values=["Low", "Medium", "High"],
+                width=350
+            )
+            priority_menu.set("Medium")
+            priority_menu.pack()
+
+        else:
+            priority_menu = None
+
+        # Status
+        ctk.CTkLabel(
+            form, text="Status"
+        ).pack(pady=(12, 3))
+
+        status_options = (
+            ["Not Started", "In Progress", "Completed"]
+            if not is_task
+            else ["In Progress", "Completed"]
+        )
+
+        status_menu = ctk.CTkOptionMenu(
+            form,
+            values=status_options,
+            width=350
+        )
+        status_menu.set(
+            "Not Started" if not is_task else "In Progress"
+        )
+        status_menu.pack()
+
+        # Load existing values
+        if values:
+
+            name_entry.insert(0, values[1])
+            description_entry.insert("1.0", values[2])
+            date_entry.insert(0, values[4])
+            status_menu.set(values[-1])
+
+            if is_task:
+                priority_menu.set(values[5])
+
+        # Save
+        def save_record():
+
+            name = name_entry.get().strip()
+            description = description_entry.get(
+                "1.0", "end"
+            ).strip()
+
+            category = category_menu.get()
+            date = date_entry.get().strip()
+            status = status_menu.get()
+
+            if not name:
+                messagebox.showwarning(
+                    "Missing Name",
+                    "Please enter a name."
+                )
+                return
+
+            if is_task:
+
+                priority = priority_menu.get()
+
+                data = (
+                    name,
+                    description,
+                    category,
+                    date,
+                    priority,
+                    status
+                )
+
+                if record_id:
+                    self.db.update_task(
+                        int(record_id), data
+                    )
+                else:
+                    self.db.add_task(data)
+
+            else:
+
+                data = (
+                    name,
+                    description,
+                    category,
+                    date,
+                    status
+                )
+
+                if record_id:
+                    self.db.update_goal(
+                        int(record_id), data
+                    )
+                else:
+                    self.db.add_goal(data)
+
+            form.destroy()
+
+            if is_task:
+                self.show_tasks()
+            else:
+                self.show_goals(self.current_goal_category)
+
+        ctk.CTkButton(
+            form,
+            text="Save",
+            command=save_record,
+            width=200,
+            height=40,
+            fg_color="#27AE60",
+            hover_color="#1E8449"
+        ).pack(pady=25)
+
+    # ---------------- CLOSE APPLICATION ----------------
+
+    def close_app(self):
+
+        if messagebox.askyesno(
+            "Exit",
+            "Are you sure you want to exit?"
+        ):
+            self.db.close()
+            self.destroy()
+
+
+if __name__ == "__main__":
+
+    app = ProductivityApp()
+    app.mainloop()
+```
+
+## 9. Important setup and corrections
+
+Create empty `__init__.py` files in the `database`, `ui`, `components`, and `views` folders so Python can import the modules.
+
+There are also a few things to keep in mind:
+
+1. Existing categories: The database example starts with School, Work, and Personal. If you already have a category database, we should connect to that rather than replace your existing categories.
+2. PDF reports: The PDF exports the records currently visible in the table.
+3. Database persistence: Tasks and goals are saved in `productivity.db`.
+4. Home button: The button stays in the bottom-right corner of the content frame.
+5. Shared buttons: Add, Update, and Delete automatically operate on the active Tasks or Goals section.
+
+One small correction in `main.py`: replace the `form.title()` statement with:
+
+python
+
+```python
+form.title(
+    ("Update " if record_id else "Add ")
+    + ("Task" if is_task else "Goal")
+)
+```
+
+## 10. What the finished application will look like
+
+Personal Productivity Manager
+
+Application layout
+
+PRODUCTIVITY
+
+TASKS
+
+All Categories ▼
+
+All Tasks ▼
+
+GOALS
+
+Short-Term Goals ▼
+
+＋ Add
+
+✎ Update
+
+🗑 Delete
+
+## Dashboard
+
+# 24
+
+Tasks
+
+# 16
+
+Completed
+
+# 8
+
+Goals
+
+# 4
+
+Achieved
+
+⌂ Home
+
+Conceptual application layout.
+
+## 11. What I recommend building next
+
+Before adding more features, I would make three improvements:
+
+- Category management: Allow users to create, rename, and delete task categories.
+- Progress tracking: Add percentage completion for goals.
+- Dashboard analytics: Show task completion rates, overdue tasks, upcoming deadlines, and goal progress.
+
+One important note: This is a complete starter implementation, but it has not been run against your existing project. Your original `AddModel`, `UpdateModel`, and `DeleteModel` are replaced by a shared form in this version. Your existing category storage may also need integration.
+
+I recommend integrating this into your existing project one file at a time so we don't lose any of the functionality you've already built.

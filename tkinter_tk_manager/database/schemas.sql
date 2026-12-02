@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS completed_tasks(
 CREATE TABLE IF NOT EXISTS goals(
     id INTEGER PRIMARY KEY AUTOINCREMENT
     name TEXT,
-    type TEXT,
+    type TEXT, -- Short, Mid, Long term 
     target_date TEXT,
     finish_date TEXT,
     status TEXT,

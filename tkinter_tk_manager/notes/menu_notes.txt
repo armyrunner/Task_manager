@@ -1,0 +1,1282 @@
+Below is the consolidated TaskFlow application, bringing together your original `App` class, horizontal `CTkMenuBarPlus` navigation, dashboard, task management, goals, and reports.
+
+I've kept the class-based architecture and removed the sidebar entirely.
+
+The application will have:
+
+- A horizontal navigation bar across the top.
+- A Dashboard with summary cards, recent tasks, goal progress, and weekly productivity.
+- A Tasks menu with Add, Update, Delete, and All Tasks.
+- A Goals page.
+- A Reports page.
+- A Calendar placeholder.
+- An Account menu with Settings and Logout.
+- A shared content frame that displays one page or form at a time.
+
+# 1. Project structure
+
+text
+
+```text
+TaskFlow/
+│
+├── main.py
+├── app.py
+│
+└── ui/
+    │
+    ├── __init__.py
+    │
+    ├── navigation/
+    │   ├── __init__.py
+    │   └── navigation_bar.py
+    │
+    ├── pages/
+    │   ├── __init__.py
+    │   ├── dashboard.py
+    │   ├── goals.py
+    │   └── reports.py
+    │
+    ├── dashboard_components/
+    │   ├── __init__.py
+    │   ├── summary_card.py
+    │   ├── recent_tasks.py
+    │   ├── goal_progress.py
+    │   └── weekly_productivity.py
+    │
+    └── components/
+        ├── __init__.py
+        ├── add_model.py
+        ├── update_model.py
+        ├── delete_model.py
+        ├── button.py
+        └── dropdown.py
+```
+
+Your existing `add_model.py`, `update_model.py`, `delete_model.py`, `button.py`, and `dropdown.py` remain in place.
+
+# 2. `main.py`
+
+This is the entry point of your application.
+
+python
+
+```python
+
+from app import App
+
+
+if __name__ == "__main__":
+
+    app = App(
+        height=850,
+        width=1450,
+        title="TaskFlow",
+        xoffset=100,
+        yoffset=50
+    )
+
+    app.run()
+```
+
+# 3. `app.py`
+
+This is the main application controller. It creates the window, navigation bar, content frame, and manages page switching.
+
+python
+
+```python
+
+import customtkinter as ctk
+
+from ui.navigation.navigation_bar import NavigationBar
+
+from ui.pages.dashboard import Dashboard
+from ui.pages.goals import GoalsPage
+from ui.pages.reports import ReportsPage
+
+from ui.components.add_model import AddModel
+from ui.components.update_model import UpdateModel
+from ui.components.delete_model import DeleteModel
+
+
+class App:
+
+    def __init__(self, height, width, title, xoffset, yoffset):
+
+        self.screen_height = height
+        self.screen_width = width
+        self.title = title
+
+        self.xoffset = xoffset
+        self.yoffset = yoffset
+
+        # Configure CustomTkinter
+        ctk.set_appearance_mode("light")
+        ctk.set_default_color_theme("blue")
+
+        # Create main window
+        self.root = ctk.CTk()
+
+        self.root.title(self.title)
+
+        self.root.geometry(
+            f"{self.screen_width}x{self.screen_height}"
+            f"+{self.xoffset}+{self.yoffset}"
+        )
+
+        self.root.minsize(1280, 780)
+        self.root.resizable(True, True)
+
+        # Main window configuration
+        self.root.grid_columnconfigure(0, weight=1)
+        self.root.grid_rowconfigure(1, weight=1)
+
+        # ----------------------------------
+        # Navigation Bar
+        # ----------------------------------
+
+        self.navigation = NavigationBar(
+            self.root,
+            self
+        )
+
+        # ----------------------------------
+        # Main Content Frame
+        # ----------------------------------
+
+        self.content_frame = ctk.CTkFrame(
+            self.root,
+            corner_radius=0,
+            fg_color="#F3F5FA"
+        )
+
+        self.content_frame.grid(
+            row=1,
+            column=0,
+            sticky="nsew"
+        )
+
+        self.content_frame.grid_columnconfigure(0, weight=1)
+        self.content_frame.grid_rowconfigure(0, weight=1)
+
+        # Currently displayed page or model
+        self.active_view = None
+
+        # Open Dashboard on startup
+        self.show_page("dashboard")
+
+    # --------------------------------------
+    # PAGE MANAGEMENT
+    # --------------------------------------
+
+    def clear_view(self):
+
+        if self.active_view is not None:
+
+            self.active_view.destroy()
+            self.active_view = None
+
+    def show_page(self, page_name):
+
+        self.clear_view()
+
+        pages = {
+            "dashboard": Dashboard,
+            "goals": GoalsPage,
+            "reports": ReportsPage
+        }
+
+        if page_name in pages:
+
+            page_class = pages[page_name]
+
+            self.active_view = page_class(
+                self.content_frame
+            )
+
+        else:
+
+            self.active_view = ctk.CTkFrame(
+                self.content_frame,
+                fg_color="#F3F5FA"
+            )
+
+            page_titles = {
+                "tasks": "All Tasks",
+                "completed": "Completed Tasks",
+                "calendar": "Calendar",
+                "settings": "Settings",
+                "categories": "Manage Categories"
+            }
+
+            title = page_titles.get(
+                page_name,
+                "Page Not Found"
+            )
+
+            ctk.CTkLabel(
+                self.active_view,
+                text=title,
+                font=("Segoe UI", 28, "bold"),
+                text_color="#172033"
+            ).pack(
+                padx=30,
+                pady=30,
+                anchor="w"
+            )
+
+        self.active_view.grid(
+            row=0,
+            column=0,
+            sticky="nsew"
+        )
+
+    # --------------------------------------
+    # TASK MANAGEMENT
+    # --------------------------------------
+
+    def open_model(self, model_class):
+
+        self.clear_view()
+
+        self.active_view = model_class(
+            self.content_frame
+        )
+
+        self.active_view.grid(
+            row=0,
+            column=0,
+            sticky="nsew",
+            padx=20,
+            pady=20
+        )
+
+    def add_task(self):
+
+        self.open_model(AddModel)
+
+    def update_task(self):
+
+        self.open_model(UpdateModel)
+
+    def delete_task(self):
+
+        self.open_model(DeleteModel)
+
+    # --------------------------------------
+    # ACCOUNT MANAGEMENT
+    # --------------------------------------
+
+    def logout(self):
+
+        self.root.destroy()
+
+    # --------------------------------------
+    # RUN APPLICATION
+    # --------------------------------------
+
+    def run(self):
+
+        self.root.mainloop()
+```
+
+# 4. `ui/navigation/navigation_bar.py`
+
+This is the horizontal navigation using `CTkMenuBarPlus`.
+
+python
+
+```python
+
+import customtkinter as ctk
+
+from CTkMenuBarPlus import CTkMenuBar
+
+
+class NavigationBar:
+
+    def __init__(self, parent, app):
+
+        self.parent = parent
+        self.app = app
+
+        self.frame = ctk.CTkFrame(
+            parent,
+            height=65,
+            fg_color="#1E2335",
+            corner_radius=0
+        )
+
+        self.frame.grid(
+            row=0,
+            column=0,
+            sticky="ew"
+        )
+
+        self.frame.grid_propagate(False)
+
+        self.create_menu()
+
+    def create_menu(self):
+
+        self.menu_bar = CTkMenuBar(self.frame)
+
+        # Dashboard
+        self.menu_bar.add_cascade(
+            "Dashboard",
+            command=lambda: self.app.show_page("dashboard")
+        )
+
+        # Tasks
+        tasks = self.menu_bar.add_cascade("Tasks")
+
+        tasks.add_command(
+            label="All Tasks",
+            command=lambda: self.app.show_page("tasks")
+        )
+
+        tasks.add_command(
+            label="Add Task",
+            command=self.app.add_task
+        )
+
+        tasks.add_command(
+            label="Update Task",
+            command=self.app.update_task
+        )
+
+        tasks.add_command(
+            label="Delete Task",
+            command=self.app.delete_task
+        )
+
+        # Goals
+        goals = self.menu_bar.add_cascade("Goals")
+
+        goals.add_command(
+            label="All Goals",
+            command=lambda: self.app.show_page("goals")
+        )
+
+        # Reports
+        reports = self.menu_bar.add_cascade("Reports")
+
+        reports.add_command(
+            label="Productivity Report",
+            command=lambda: self.app.show_page("reports")
+        )
+
+        reports.add_command(
+            label="Task Completion Report",
+            command=lambda: self.app.show_page("reports")
+        )
+
+        reports.add_command(
+            label="Goal Progress Report",
+            command=lambda: self.app.show_page("reports")
+        )
+
+        # Calendar
+        self.menu_bar.add_cascade(
+            "Calendar",
+            command=lambda: self.app.show_page("calendar")
+        )
+
+        # Account
+        account = self.menu_bar.add_cascade("Account")
+
+        account.add_command(
+            label="Settings",
+            command=lambda: self.app.show_page("settings")
+        )
+
+        account.add_command(
+            label="Logout",
+            command=self.app.logout
+        )
+
+        self.menu_bar.pack(
+            side="left",
+            fill="y"
+        )
+```
+
+# 5. Dashboard components
+
+## A. `ui/dashboard_components/summary_card.py`
+
+A reusable summary card for displaying task and goal statistics.
+
+python
+
+```python
+
+import customtkinter as ctk
+
+
+class SummaryCard(ctk.CTkFrame):
+
+    def __init__(self, parent, title, value, color):
+
+        super().__init__(
+            parent,
+            fg_color="#FFFFFF",
+            corner_radius=12,
+            border_width=1,
+            border_color="#E2E8F0"
+        )
+
+        self.title = title
+        self.value = value
+
+        self.value_label = ctk.CTkLabel(
+            self,
+            text=str(value),
+            font=("Segoe UI", 28, "bold"),
+            text_color=color
+        )
+
+        self.value_label.pack(
+            anchor="w",
+            padx=18,
+            pady=(18, 5)
+        )
+
+        ctk.CTkLabel(
+            self,
+            text=title,
+            font=("Segoe UI", 13),
+            text_color="#64748B"
+        ).pack(
+            anchor="w",
+            padx=18,
+            pady=(0, 18)
+        )
+
+    def update_value(self, value):
+
+        self.value = value
+
+        self.value_label.configure(
+            text=str(value)
+        )
+```
+
+## B. `ui/dashboard_components/recent_tasks.py`
+
+Displays the most recent tasks and their statuses.
+
+python
+
+```python
+
+import customtkinter as ctk
+
+
+class RecentTasks(ctk.CTkFrame):
+
+    def __init__(self, parent):
+
+        super().__init__(
+            parent,
+            fg_color="#FFFFFF",
+            corner_radius=12,
+            border_width=1,
+            border_color="#E2E8F0"
+        )
+
+        self.tasks = []
+
+        ctk.CTkLabel(
+            self,
+            text="Recent Tasks",
+            font=("Segoe UI", 18, "bold"),
+            text_color="#172033"
+        ).pack(
+            anchor="w",
+            padx=20,
+            pady=15
+        )
+
+        self.task_container = ctk.CTkFrame(
+            self,
+            fg_color="transparent"
+        )
+
+        self.task_container.pack(
+            fill="both",
+            expand=True
+        )
+
+        self.update_tasks([
+            ("Complete homework", "Pending"),
+            ("Clean washing machine", "Completed"),
+            ("Organize workspace", "Pending")
+        ])
+
+    def update_tasks(self, tasks):
+
+        self.tasks = tasks
+
+        for widget in self.task_container.winfo_children():
+            widget.destroy()
+
+        for task, status in self.tasks:
+
+            row = ctk.CTkFrame(
+                self.task_container,
+                fg_color="transparent"
+            )
+
+            row.pack(
+                fill="x",
+                padx=20,
+                pady=10
+            )
+
+            color = (
+                "#21976C"
+                if status == "Completed"
+                else "#E69B36"
+            )
+
+            ctk.CTkLabel(
+                row,
+                text=task,
+                text_color="#172033",
+                font=("Segoe UI", 12)
+            ).pack(side="left")
+
+            ctk.CTkLabel(
+                row,
+                text=status,
+                text_color=color,
+                font=("Segoe UI", 11, "bold")
+            ).pack(side="right")
+```
+
+## C. `ui/dashboard_components/goal_progress.py`
+
+Displays progress toward individual goals.
+
+python
+
+```python
+
+import customtkinter as ctk
+
+
+class GoalProgress(ctk.CTkFrame):
+
+    def __init__(self, parent):
+
+        super().__init__(
+            parent,
+            fg_color="#FFFFFF",
+            corner_radius=12,
+            border_width=1,
+            border_color="#E2E8F0"
+        )
+
+        ctk.CTkLabel(
+            self,
+            text="Goal Progress",
+            font=("Segoe UI", 18, "bold"),
+            text_color="#172033"
+        ).pack(
+            anchor="w",
+            padx=20,
+            pady=15
+        )
+
+        self.goals = [
+            ("Learn Python", 70),
+            ("Exercise regularly", 45),
+            ("Read more books", 85)
+        ]
+
+        self.load_goals()
+
+    def load_goals(self):
+
+        for goal, progress in self.goals:
+
+            frame = ctk.CTkFrame(
+                self,
+                fg_color="transparent"
+            )
+
+            frame.pack(
+                fill="x",
+                padx=20,
+                pady=10
+            )
+
+            ctk.CTkLabel(
+                frame,
+                text=goal,
+                text_color="#172033"
+            ).pack(anchor="w")
+
+            bar = ctk.CTkProgressBar(
+                frame,
+                height=8,
+                progress_color="#9B59B6",
+                fg_color="#E2E8F0"
+            )
+
+            bar.pack(
+                fill="x",
+                pady=8
+            )
+
+            bar.set(progress / 100)
+
+            ctk.CTkLabel(
+                frame,
+                text=f"{progress}% completed",
+                text_color="#64748B",
+                font=("Segoe UI", 11)
+            ).pack(anchor="e")
+```
+
+## D. `ui/dashboard_components/weekly_productivity.py`
+
+A simple weekly productivity chart using CustomTkinter. This avoids introducing another charting dependency.
+
+python
+
+```python
+
+import customtkinter as ctk
+
+
+class WeeklyProductivity(ctk.CTkFrame):
+
+    def __init__(self, parent):
+
+        super().__init__(
+            parent,
+            fg_color="#FFFFFF",
+            corner_radius=12,
+            border_width=1,
+            border_color="#E2E8F0"
+        )
+
+        self.week_data = [
+            ("Mon", 4),
+            ("Tue", 7),
+            ("Wed", 5),
+            ("Thu", 8),
+            ("Fri", 6),
+            ("Sat", 3),
+            ("Sun", 5)
+        ]
+
+        ctk.CTkLabel(
+            self,
+            text="Weekly Productivity",
+            font=("Segoe UI", 18, "bold"),
+            text_color="#172033"
+        ).pack(
+            anchor="w",
+            padx=20,
+            pady=15
+        )
+
+        self.chart_frame = ctk.CTkFrame(
+            self,
+            fg_color="transparent"
+        )
+
+        self.chart_frame.pack(
+            fill="both",
+            expand=True,
+            padx=20,
+            pady=10
+        )
+
+        self.create_chart()
+
+    def create_chart(self):
+
+        maximum = max(
+            (value for _, value in self.week_data),
+            default=1
+        )
+
+        for day, value in self.week_data:
+
+            column = ctk.CTkFrame(
+                self.chart_frame,
+                fg_color="transparent"
+            )
+
+            column.pack(
+                side="left",
+                fill="both",
+                expand=True,
+                padx=5
+            )
+
+            ctk.CTkLabel(
+                column,
+                text=str(value),
+                text_color="#64748B",
+                font=("Segoe UI", 11)
+            ).pack(pady=(5, 3))
+
+            bar = ctk.CTkProgressBar(
+                column,
+                orientation="vertical",
+                width=18,
+                height=110,
+                progress_color="#3478F6",
+                fg_color="#E2E8F0"
+            )
+
+            bar.pack(
+                expand=True,
+                pady=5
+            )
+
+            bar.set(value / maximum if maximum else 0)
+
+            ctk.CTkLabel(
+                column,
+                text=day,
+                text_color="#64748B",
+                font=("Segoe UI", 11)
+            ).pack(pady=5)
+```
+
+# 6. `ui/pages/dashboard.py`
+
+This brings all four dashboard components together.
+
+python
+
+```python
+
+import customtkinter as ctk
+
+from ui.dashboard_components.summary_card import SummaryCard
+from ui.dashboard_components.recent_tasks import RecentTasks
+from ui.dashboard_components.goal_progress import GoalProgress
+from ui.dashboard_components.weekly_productivity import WeeklyProductivity
+
+
+class Dashboard(ctk.CTkFrame):
+
+    def __init__(self, parent):
+
+        super().__init__(
+            parent,
+            fg_color="#F3F5FA",
+            corner_radius=0
+        )
+
+        self.grid_columnconfigure(
+            (0, 1, 2, 3),
+            weight=1
+        )
+
+        self.grid_rowconfigure(4, weight=1)
+
+        self.create_header()
+        self.create_summary_cards()
+        self.create_dashboard_sections()
+        self.create_productivity_section()
+
+    # ----------------------------------
+    # Header
+    # ----------------------------------
+
+    def create_header(self):
+
+        ctk.CTkLabel(
+            self,
+            text="Dashboard",
+            font=("Segoe UI", 28, "bold"),
+            text_color="#172033"
+        ).grid(
+            row=0,
+            column=0,
+            columnspan=4,
+            sticky="w",
+            padx=30,
+            pady=(25, 5)
+        )
+
+        ctk.CTkLabel(
+            self,
+            text="Your productivity at a glance.",
+            font=("Segoe UI", 13),
+            text_color="#64748B"
+        ).grid(
+            row=1,
+            column=0,
+            columnspan=4,
+            sticky="w",
+            padx=30,
+            pady=(0, 15)
+        )
+
+    # ----------------------------------
+    # Summary Cards
+    # ----------------------------------
+
+    def create_summary_cards(self):
+
+        self.total_tasks = SummaryCard(
+            self, "Total Tasks", 24, "#3478F6"
+        )
+
+        self.completed_tasks = SummaryCard(
+            self, "Completed", 16, "#21976C"
+        )
+
+        self.pending_tasks = SummaryCard(
+            self, "Pending", 8, "#E69B36"
+        )
+
+        self.active_goals = SummaryCard(
+            self, "Active Goals", 5, "#9B59B6"
+        )
+
+        cards = [
+            self.total_tasks,
+            self.completed_tasks,
+            self.pending_tasks,
+            self.active_goals
+        ]
+
+        for column, card in enumerate(cards):
+
+            card.grid(
+                row=2,
+                column=column,
+                padx=8,
+                pady=10,
+                sticky="ew"
+            )
+
+    # ----------------------------------
+    # Recent Tasks and Goal Progress
+    # ----------------------------------
+
+    def create_dashboard_sections(self):
+
+        self.recent_tasks = RecentTasks(self)
+
+        self.recent_tasks.grid(
+            row=3,
+            column=0,
+            columnspan=2,
+            padx=8,
+            pady=20,
+            sticky="nsew"
+        )
+
+        self.goal_progress = GoalProgress(self)
+
+        self.goal_progress.grid(
+            row=3,
+            column=2,
+            columnspan=2,
+            padx=8,
+            pady=20,
+            sticky="nsew"
+        )
+
+    # ----------------------------------
+    # Weekly Productivity
+    # ----------------------------------
+
+    def create_productivity_section(self):
+
+        self.weekly_productivity = WeeklyProductivity(
+            self
+        )
+
+        self.weekly_productivity.grid(
+            row=4,
+            column=0,
+            columnspan=4,
+            padx=8,
+            pady=(5, 20),
+            sticky="nsew"
+        )
+```
+
+# 7. `ui/pages/goals.py`
+
+This is the dedicated Goals page.
+
+python
+
+```python
+
+import customtkinter as ctk
+
+
+class GoalsPage(ctk.CTkFrame):
+
+    def __init__(self, parent):
+
+        super().__init__(
+            parent,
+            fg_color="#F3F5FA",
+            corner_radius=0
+        )
+
+        self.grid_columnconfigure(0, weight=1)
+
+        self.goals = [
+            ("Learn Python", 70),
+            ("Exercise regularly", 45),
+            ("Read more books", 85)
+        ]
+
+        self.create_header()
+        self.create_summary()
+        self.create_goals()
+
+    def create_header(self):
+
+        header = ctk.CTkFrame(
+            self,
+            fg_color="transparent"
+        )
+
+        header.grid(
+            row=0,
+            column=0,
+            sticky="ew",
+            padx=30,
+            pady=25
+        )
+
+        ctk.CTkLabel(
+            header,
+            text="My Goals",
+            font=("Segoe UI", 28, "bold"),
+            text_color="#172033"
+        ).pack(side="left")
+
+        ctk.CTkButton(
+            header,
+            text="+ Add Goal",
+            fg_color="#3478F6",
+            command=self.add_goal
+        ).pack(side="right")
+
+    def create_summary(self):
+
+        summary = ctk.CTkFrame(
+            self,
+            fg_color="white",
+            corner_radius=12
+        )
+
+        summary.grid(
+            row=1,
+            column=0,
+            padx=30,
+            pady=10,
+            sticky="ew"
+        )
+
+        ctk.CTkLabel(
+            summary,
+            text=f"Active Goals: {len(self.goals)}",
+            font=("Segoe UI", 18, "bold"),
+            text_color="#172033"
+        ).pack(
+            padx=20,
+            pady=20,
+            anchor="w"
+        )
+
+    def create_goals(self):
+
+        self.goal_container = ctk.CTkFrame(
+            self,
+            fg_color="transparent"
+        )
+
+        self.goal_container.grid(
+            row=2,
+            column=0,
+            sticky="nsew",
+            padx=30,
+            pady=15
+        )
+
+        for goal, progress in self.goals:
+
+            self.create_goal_card(
+                goal,
+                progress
+            )
+
+    def create_goal_card(self, title, progress):
+
+        card = ctk.CTkFrame(
+            self.goal_container,
+            fg_color="white",
+            corner_radius=12
+        )
+
+        card.pack(
+            fill="x",
+            pady=8
+        )
+
+        ctk.CTkLabel(
+            card,
+            text=title,
+            font=("Segoe UI", 15, "bold"),
+            text_color="#172033"
+        ).pack(
+            anchor="w",
+            padx=20,
+            pady=(15, 5)
+        )
+
+        progress_bar = ctk.CTkProgressBar(
+            card,
+            progress_color="#9B59B6"
+        )
+
+        progress_bar.pack(
+            fill="x",
+            padx=20,
+            pady=10
+        )
+
+        progress_bar.set(progress / 100)
+
+        ctk.CTkLabel(
+            card,
+            text=f"{progress}% completed",
+            text_color="#64748B"
+        ).pack(
+            anchor="e",
+            padx=20,
+            pady=(0, 15)
+        )
+
+    def add_goal(self):
+
+        print("Add Goal form will be opened here.")
+```
+
+# 8. `ui/pages/reports.py`
+
+The Reports page displays summary statistics.
+
+python
+
+```python
+
+import customtkinter as ctk
+
+
+class ReportsPage(ctk.CTkFrame):
+
+    def __init__(self, parent):
+
+        super().__init__(
+            parent,
+            fg_color="#F3F5FA",
+            corner_radius=0
+        )
+
+        self.grid_columnconfigure(
+            (0, 1),
+            weight=1
+        )
+
+        self.create_header()
+        self.create_report_cards()
+
+    def create_header(self):
+
+        ctk.CTkLabel(
+            self,
+            text="Reports & Analytics",
+            font=("Segoe UI", 28, "bold"),
+            text_color="#172033"
+        ).grid(
+            row=0,
+            column=0,
+            columnspan=2,
+            sticky="w",
+            padx=30,
+            pady=(25, 5)
+        )
+
+        ctk.CTkLabel(
+            self,
+            text="Monitor your productivity and performance.",
+            font=("Segoe UI", 13),
+            text_color="#64748B"
+        ).grid(
+            row=1,
+            column=0,
+            columnspan=2,
+            sticky="w",
+            padx=30,
+            pady=(0, 20)
+        )
+
+    def create_report_cards(self):
+
+        reports = [
+            ("Task Completion", "16 / 24", "#3478F6"),
+            ("Completion Rate", "67%", "#21976C"),
+            ("Pending Tasks", "8", "#E69B36"),
+            ("Goals Achieved", "3 / 5", "#9B59B6")
+        ]
+
+        for index, (title, value, color) in enumerate(reports):
+
+            row = 2 + (index // 2)
+            column = index % 2
+
+            card = ctk.CTkFrame(
+                self,
+                fg_color="white",
+                corner_radius=12
+            )
+
+            card.grid(
+                row=row,
+                column=column,
+                padx=15,
+                pady=10,
+                sticky="ew"
+            )
+
+            ctk.CTkLabel(
+                card,
+                text=value,
+                font=("Segoe UI", 28, "bold"),
+                text_color=color
+            ).pack(
+                anchor="w",
+                padx=20,
+                pady=(20, 5)
+            )
+
+            ctk.CTkLabel(
+                card,
+                text=title,
+                font=("Segoe UI", 14),
+                text_color="#64748B"
+            ).pack(
+                anchor="w",
+                padx=20,
+                pady=(0, 20)
+            )
+```
+
+# 9. Existing task model components
+
+Keep your existing files:
+
+- `ui/components/add_model.py`
+- `ui/components/update_model.py`
+- `ui/components/delete_model.py`
+
+The application expects each model to accept the content frame as its parent:
+
+python
+
+```python
+class AddModel(ctk.CTkFrame):
+
+    def __init__(self, parent):
+        super().__init__(parent)
+
+        # Your existing AddModel implementation
+```
+
+Apply the same parent convention to `UpdateModel` and `DeleteModel`.
+
+# 10. How the application fits together
+
+TaskFlow Application
+
+app.py
+
+Horizontal Navigation
+
+Dashboard · Tasks · Goals · Reports · Calendar · Account
+
+Dashboard
+
+Summary Cards
+
+Recent Tasks
+
+Goal Progress
+
+Weekly Productivity
+
+Task Management
+
+Add Model
+
+Update Model
+
+Delete Model
+
+All Tasks
+
+Goals
+
+Goal creation and progress tracking
+
+Reports
+
+Productivity and performance statistics
+
+Shared Content Frame
+
+Displays the selected page or task model.
+
+## 11. Dependencies
+
+Install CustomTkinter and your menu package if you haven't already:
+
+bash
+
+```bash
+pip install customtkinter
+```
+
+For `CTkMenuBarPlus`, use the installation instructions for the exact package you have. The import and menu methods in this implementation assume it exposes the `CTkMenuBar` interface used in our examples.
+
+## 12. What is implemented versus what comes next?
+
+| Feature | Current implementation |
+| --- | --- |
+| Horizontal navigation | Implemented, subject to menu API compatibility |
+| Dashboard | Implemented with sample data |
+| Summary cards | Implemented |
+| Recent tasks | Implemented with sample data |
+| Goal progress | Implemented with sample data |
+| Weekly productivity | Implemented with sample data |
+| Add/Update/Delete | Connected to existing models |
+| Goals page | Initial UI |
+| Reports page | Initial UI |
+| Calendar | Placeholder |
+| Database integration | Not yet implemented |
+| Settings | Placeholder |
+
+My architectural recommendation: The next major step should be introducing a `TaskService`, `GoalService`, and database layer. This will allow the Dashboard, Goals, and Reports pages to share real application data rather than maintaining separate sample values.
+
+One important distinction: this is the complete new application code, not a replacement for the implementations inside your existing model files. Those should be retained and integrated as described above.
