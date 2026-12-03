@@ -22,7 +22,7 @@ PRIORITY_COLORS = {
 STATUS_LABEL = {
     "todo": "To Do",
     "in_progress": "In Progress",
-    "done": "Done",
+    "done": "Done ",
 }
 
 
@@ -32,7 +32,7 @@ class TaskView(BaseView):
     def build(self) -> None:
         # Action buttons in the header (from BaseView.action_frame)
         for text, cmd, color in [
-            ("＋  Add",    self._add,    None),
+            ("＋   Add",    self._add,    None),
             ("✎  Update",  self._update, None),
             ("✕  Delete",  self._delete, "#c0392b"),
         ]:

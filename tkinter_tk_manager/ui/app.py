@@ -117,6 +117,7 @@ class ProductivityApp(ctk.CTk):
     def _buildMenu(self) -> None:
         self.menu = CTkMenuBar(self)
         
+        # Icon setup
         exitIcon = self.createIcon(OutlineIcon.LOGOUT)
         saveIcon = self.createIcon(OutlineIcon.DEVICE_FLOPPY)
         settingIcon = self.createIcon(OutlineIcon.SETTINGS)
@@ -144,6 +145,21 @@ class ProductivityApp(ctk.CTk):
         viewDRDW.add_option(option="Dashboard ",icon=dashboardIcon,command=lambda: self.navigation.select("dashboard"))
         viewDRDW.add_option(option="Task Manager ",icon=taskIcon,command=lambda: self.navigation.select("tasks"))
         viewDRDW.add_option(option="Goals",icon=goalDashboardIcon,command=lambda: self.navigation.select("goals")) 
+
+        # Reports DropDown Menu
+        # TODO: update all commands(tasks,goals,full report) and icons(task,goals,fullreport)
+        rptBtn = self.menu.add_cascade("Reports")
+        rptDRDW = CustomDropdownMenu(widget=rptBtn)
+        tksDRDW = rptDRDW.add_submenu("Tasks")
+        tksDRDW.add_option(option="Current Tasks ")
+        tksDRDW.add_option(option="Completed Tasks ")
+        tksDRDW.add_option(option="By Category")
+        rptDRDW.add_separator()
+        glDRDW = rptDRDW.add_submenu("Goals")
+        glDRDW.add_option(option="Short Term")
+        glDRDW.add_option(option="Mid Term")
+        glDRDW.add_option(option="Long Term ")
+        rptDRDW.add_option(option="Full Report") 
 
         #Help DropDown Menu 
         helpBtn = self.menu.add_cascade("Help")
