@@ -34,7 +34,7 @@ from ui.components.button import Button
 # from ui.components.update_model import UpdateModel
 # from ui.components.delete_model import DeleteModel
 
-from ui.pages.dashboard import DashBoard
+#from ui.pages.dashboard import DashBoard
 # from ui.pages.goalspage import GoalsPage
 # from ui.pages.reportspage import ReportsPage
 
@@ -54,8 +54,7 @@ class ProductivityApp(ctk.CTk):
         self.screen_width = 800
 
         self.title("Nelson's - Productivity Manager")
-
-        self.geometry(f"{self.screen_width}X{self.screen_height}")
+ 
         self.minsize(960,600)
         
     # Disabling the resizing of the app 

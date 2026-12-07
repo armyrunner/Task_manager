@@ -12,7 +12,6 @@ class Button(ctk.CTkButton):
         color,
         h_color,
         t_color="white",
-        style="default",
         **kwargs
     ):
 
