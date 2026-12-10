@@ -1,8 +1,9 @@
 -- Task Table
-CREATE TABLE IF NOT EXISTS initial_tasks(
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+CREATE TABLE IF NOT EXISTS tasks(
+    id INTEGER PRIMARY KEY,
     task_name TEXT,
     task_description TEXT,
+    category TEXT,
     due_date TEXT,
     start_date TEXT,
     finish_date TEXT,
@@ -13,10 +14,11 @@ CREATE TABLE IF NOT EXISTS initial_tasks(
 
 -- Completed Task Table				
 CREATE TABLE IF NOT EXISTS completed_tasks(
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id INTEGER PRIMARY KEY,
     task_id INTEGER,
     task_name TEXT,
     task_description TEXT,
+    category TEXT,
     due_date TEXT,
     start_date TEXT,
     finish_date TEXT,
@@ -26,7 +28,19 @@ CREATE TABLE IF NOT EXISTS completed_tasks(
     );
 
 CREATE TABLE IF NOT EXISTS goals(
-    id INTEGER PRIMARY KEY AUTOINCREMENT
+    id INTEGER PRIMARY KEY,
+    name TEXT,
+    type TEXT, -- Short, Mid, Long term 
+    target_date TEXT,
+    finish_date TEXT,
+    status TEXT,
+    notes TEXT,
+
+)
+
+CREATE TABLE IF NOT EXISTS completed_goals(
+    id INTEGER PRIMARY KEY,
+    goals_id INTEGER,
     name TEXT,
     type TEXT, -- Short, Mid, Long term 
     target_date TEXT,
