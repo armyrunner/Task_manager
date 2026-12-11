@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS completed_tasks(
 CREATE TABLE IF NOT EXISTS goals(
     id INTEGER PRIMARY KEY,
     name TEXT,
+    description TEXT,
     type TEXT, -- Short, Mid, Long term 
     target_date TEXT,
     finish_date TEXT,
@@ -42,6 +43,7 @@ CREATE TABLE IF NOT EXISTS completed_goals(
     id INTEGER PRIMARY KEY,
     goals_id INTEGER,
     name TEXT,
+    description TEXT,
     type TEXT, -- Short, Mid, Long term 
     target_date TEXT,
     finish_date TEXT,

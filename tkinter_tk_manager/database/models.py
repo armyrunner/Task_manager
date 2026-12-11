@@ -7,8 +7,7 @@ from __future__ import annotations
 
 import sqlite3
 import uuid
-from datetime import datetime
-from typing import Optional
+
 
 def dict_factory(cursor,row):
     d = {}
@@ -125,19 +124,19 @@ class DatabaseManager():
     # TASK OPERATIONS == COMPLETED TASKS 
     # -----------------------------------
 
-    def create_completed_task(self,
+    def create_completed_task(self,task_id,
             task_name,task_description,category,
             due_date,start_date=None,
             finish_date=None, status="not started",
             priority="low",notes=None):
-        task_id = str(uuid.uuid4())
-        data = [task_name,task_description,category,due_date,start_date,finish_date,status,priority,notes]
+        cp_task_id = str(uuid.uuid4())
+        data = [cp_task_id,task_id,task_name,task_description,category,due_date,start_date,finish_date,status,priority,notes]
 
         self.cursor.execute("""
             INSERT INTO completed_tasks(
-                id,task_name,task_description,category,due_date,start_date,
-                finish_date,status,priority,notes 
-            VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
+                id, task_id, task_name, task_description, category, due_date, start_date,
+                finish_date, status, priority, notes 
+            VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,data)
 
         return task_id
@@ -145,8 +144,8 @@ class DatabaseManager():
     def update_completed_task(self,task_name,task_description,category,
             due_date,start_date,
             finish_date, status,
-            priority,notes,task_id):
-        data = [task_name,task_description,category,due_date,start_date,finish_date,status,priority,notes,task_id]
+            priority,notes,cp_task_id):
+        data = [task_name,task_description,category,due_date,start_date,finish_date,status,priority,notes,cp_task_id]
 
         self.cursor.execute("""
             UPDATE completed_tasks SET 
@@ -157,86 +156,82 @@ class DatabaseManager():
         
         self.conn.commit()
 
-    def delete_completed_task(self,task_id):
+    def delete_completed_task(self,cp_task_id):
         try:
-            self.cursor.execute("DELETE FROM completed_tasks WHERE id = ?",(task_id,))
+            self.cursor.execute("DELETE FROM completed_tasks WHERE id = ?",(cp_task_id,))
             self.conn.commit()
             return True
         except sqlite3.Error as e:
             print(f"SQLite error during deletion : {e}")
             return False
         
-    def get_one_completed_task(self,task_id):
+    def get_one_completed_task(self,cp_task_id):
         self.conn.execute("""
             SELECT FROM completed_tasks 
-                task_name,task_description,category,due_date,start_date,
-                finish_date,status,priority,notes   
+                task_name, task_description, category, due_date, start_date,
+                finish_date, status, priority, notes   
             WHERE id = ?
-        """,task_id)
+        """,(cp_task_id,))
         return self.cursor.fetchone()
     
     def get_all_completed_tasks(self):
         self.conn.execute("""
              SELECT FROM completed_tasks 
-                task_name,task_description,category,due_date,start_date,
-                finish_date,status,priority,notes 
+                task_name, task_description, category, due_date, start_date,
+                finish_date, status, priority, notes 
         """)
         return self.cursor.fetchall()
     
-    def get_completed_task_id(self,task_name):
+    def get_completed_task_id(self,task_id,task_name):
+        data=[task_id,task_name]
         self.conn.execute("""
-            SELECT id FROM completed_tasks WHERE task_name = ?
-        """,(task_name,))
+            SELECT id FROM completed_tasks WHERE task_id =?, task_name = ?
+        """,data)
         return self.cursor.fetchone()
     
-    def get_one_completed_task_category(self,category):
-        self.conn.execute("""
-            SELECT task_name,task_description,category,due_date,start_date,
-                finish_date,status,priority,notes FROM completed_tasks WHERE category = ?
-        """,(category,))
-        self.cursor.fetchone()
+    # def get_one_completed_task_category(self,category):
+    #     self.conn.execute("""
+    #         SELECT task_name,task_description,category,due_date,start_date,
+    #             finish_date,status,priority,notes FROM completed_tasks WHERE category = ?
+    #     """,(category,))
+    #     self.cursor.fetchone()
 
-    def get_all_completed_task_category(self,category):
-        self.conn.execute("""
-            SELECT task_name,task_description,category,due_date,start_date,
-                finish_date,status,priority,notes FROM completed_tasks WHERE category = ?
-        """,(category,))
-        self.cursor.fetchall()
+    # def get_all_completed_task_category(self,category):
+    #     self.conn.execute("""
+    #         SELECT task_name,task_description,category,due_date,start_date,
+    #             finish_date,status,priority,notes FROM completed_tasks WHERE category = ?
+    #     """,(category,))
+    #     self.cursor.fetchall()
 
-    def get_task_id(self,task_name):
-        self.conn.execute("""
-            SELECT id FROM completed_tasks WHERE task_name = ?
-        """,(task_name,))
-        return self.cursor.fetchone()
     # -------------------------
     # GOAL OPERATIONS
     # -------------------------
 
     def create_goals(self,
-            name,type,
+            name, description, type,
             target_date,finish_date=None,
             status="not started",
             notes=None):
         goal_id = str(uuid.uuid4())
-        data = [name,type,target_date,finish_date,status,notes]
+        data = [name,description,type,target_date,finish_date,status,notes]
 
         self.cursor.execute("""
             INSERT INTO goals(
-                id,name,type,target_date,finish_date,
-                status,notes 
+                id, name, description, type, target_date, finish_date,
+                status, notes 
             VALUES(?, ?, ?, ?, ?, ?, ?)
         """,data)
 
         return goal_id
 
-    def update_goals(self,name,type,
+    def update_goals(self,name,description, type,
             target_date,finish_date,
             status,notes,goal_id):
-        data = [name,type,target_date,finish_date,finish_date,status,notes,goal_id]
+        data = [name,description,type,target_date,finish_date,finish_date,status,notes,goal_id]
 
         self.cursor.execute("""
             UPDATE goals SET 
-                name = ?, type = ?,
+                name = ?, description = ?, type = ?,
                 target_date = ?, finish_date = ?,
                 status = ?, notes = ? WHERE id = ?
         """,data)
@@ -251,6 +246,100 @@ class DatabaseManager():
         except sqlite3.Error as e:
             print(f"SQLite error during deletion : {e}")
             return False
+
+    def get_one_goal(self,goal_id):
+
+        self.cursor.execute("""
+            SELECT name, description, type, target_date, finish_date, status, notes FROM goals WHERE id = ?
+        """,(goal_id,))
+
+        return self.cursor.fetchone()
+    
+    def get_all_goals(self):
+        self.cursor.execute("""
+            SELECT name, description, type, target_date, finish_date, status, notes FROM goals
+        """)
+        return self.cursor.fetchall()
+    
+    def get_goals_by_type(self,type):
+        self.cursor.execute("""
+            SELECT name, description, target_date, finsih_date, status, notes FROM goals WHERE type = ?
+        """,(type,))
+        return self.cursor.fetchall()
+    
+    def get_goal_id(self,name):
+        self.cursor.execute('SELECT id FROM goals WHERE name = ?',(name,))
+        return self.cursor.fetchone()
+
+
+
+    # -------------------------
+    # COMPLETED GOAL OPERATIONS
+    # -------------------------
+
+    def create_goals(self,goal_id,
+            name, description, type,
+            target_date,finish_date=None,
+            status="not started",
+            notes=None):
+        cp_goal_id = str(uuid.uuid4())
+        data = [cp_goal_id,goal_id,name,description,type,target_date,finish_date,status,notes]
+
+        self.cursor.execute("""
+            INSERT INTO completed_goals(
+                id, goal_id, name, description, type, target_date, finish_date,
+                status, notes 
+            VALUES(?, ?, ?, ?, ?, ?, ?)
+        """,data)
+
+        return goal_id
+
+    def update_goals(self,goal_id,name,description, type,
+            target_date,finish_date,
+            status,notes,cp_goal_id):
+        data = [goal_id,name,description,type,target_date,finish_date,finish_date,status,notes,cp_goal_id]
+
+        self.cursor.execute("""
+            UPDATE completed_goals SET goal_id = ?
+                name = ?, description = ?, type = ?,
+                target_date = ?, finish_date = ?,
+                status = ?, notes = ? WHERE id = ?
+        """,data)
+        
+        self.conn.commit()
+
+    def delete_goals(self,cp_goal_id):
+        try:
+            self.cursor.execute("DELETE FROM completed_goals WHERE id = ?",(cp_goal_id,))
+            self.conn.commit()
+            return True
+        except sqlite3.Error as e:
+            print(f"SQLite error during deletion : {e}")
+            return False
+
+    def get_one_completed_goal(self,cp_goal_id):
+        self.cursor.execute("""
+            SELECT name, description, type, target_date, finish_date, status, notes FROM completed_goals WHERE id = ?
+        """,(cp_goal_id,))
+
+        return self.cursor.fetchone()
+    
+    def get_all_completed_goals(self):
+        self.cursor.execute("""
+            SELECT name, description, type, target_date, finish_date, status, notes FROM completed_goals
+        """)
+        return self.cursor.fetchall()
+    
+    def get_completed_goals_by_type(self,type):
+        self.cursor.execute("""
+            SELECT name, description, target_date, finsih_date, status, notes FROM goals WHERE type = ?
+        """,(type,))
+        return self.cursor.fetchall()
+    
+    def get_goal_id(self,name):
+        self.cursor.execute('SELECT id FROM completed_goals WHERE name = ?',(name,))
+        return self.cursor.fetchone()
+
 
 
     # def update_task(task_id: str, **fields):

@@ -14,7 +14,7 @@ import customtkinter as ctk
 from data_manager import DataManager
 from ui.navigation_bar import NavigationBar
 from ui.dashboard_view import DashboardView
-from ui.components.task_view import TaskView
+from ui.task_view import TaskView
 from ui.goals_view import GoalsView
 
 # CTkMenuBarPlus is optional-ish: if missing we still run, just without the top bar.

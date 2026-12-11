@@ -5,10 +5,11 @@ List of task cards. Click a card to select it, then Update or Delete.
 """
 
 import customtkinter as ctk
+
 from tkinter import messagebox
-
+from __future__ import annotations
 from ui.components.model_view import ModelView
-
+from database.models import DatabaseManager
 from pytablericons import TablerIcons, OutlineIcon
 from CTkDatePicker import CTkDatePicker
 
@@ -22,7 +23,7 @@ BUTTON_STYLES = {
 FILTER_BAR_VALUES= ["All","To Do","In Progress","Complete"]
 
 STATUS_LABEL = {
-    "not_tarted": "Not Started",
+    "not_started": "Not Started",
     "in_progress": "In Progress",
     "on_hold": "On Hold",
     "completed": "Completed",
@@ -87,7 +88,7 @@ class TaskViewModel(ModelView):
         self._cardWidgets.clear()
 
         filt = self.statusFilter.get()
-        mapping = {"To Do": "todo", "In Progress": "in_progress", "Complete":"complete"}
+        mapping = {"Not Started": "not_started", "In Progress": "in_progress", "Complete":"complete"}
 
         task = self.data.tasks # Need to update the data manager to read from the database
         if filt != "All":
@@ -105,7 +106,15 @@ class TaskViewModel(ModelView):
             self._highlight(self.selected_id)
 
 
-    def makeCard(self, task: Task) -> None:
-        pass
+    def makeCard(self, task: DatabaseManager,task_name) -> None:
+
+        task_id = task.get_task_id(task_name)
+        card = ctk.CTkFrame(self.listFrame, corner_radius=10, height=72,fg_color=("gray90", "gray17"))
+        card.pack(fill="x",pady=4)
+        card.pack_propagate(False)
+        self._cardWidgets[task.get_task_id(task_name)] = card
+
+        card.bind("<Button-1",lambda e, tid=task_id: self.select(tid))
+        p_color = PRIORITY_COLORS.get("gray","gray")
 
 
