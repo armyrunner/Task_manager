@@ -9,7 +9,7 @@ import customtkinter as ctk
 from tkinter import messagebox
 from __future__ import annotations
 from ui.components.model_view import ModelView
-from database.models import DatabaseManager
+from database.models import DatabaseManager as data
 from pytablericons import TablerIcons, OutlineIcon
 from CTkDatePicker import CTkDatePicker
 
@@ -88,11 +88,11 @@ class TaskViewModel(ModelView):
         self._cardWidgets.clear()
 
         filt = self.statusFilter.get()
-        mapping = {"Not Started": "not_started", "In Progress": "in_progress", "Complete":"complete"}
+        mapping = {"To Do": "not_started", "In Progress": "in_progress", "Complete":"completed"}
 
-        task = self.data.tasks # Need to update the data manager to read from the database
+        task = self.data.get_all_tasks() # Need to update the data manager to read from the database
         if filt != "All":
-            tasks = [t for t in tasks if t.status == mapping[filt]]
+            tasks = [t for t in tasks if t["status"] == mapping[filt]]
         
         if not tasks:
             ctk.CTkLabel(self.listFrame, text="No tasks mathc this filter",
@@ -106,15 +106,111 @@ class TaskViewModel(ModelView):
             self._highlight(self.selected_id)
 
 
-    def makeCard(self, task: DatabaseManager,task_name) -> None:
+    def makeCard(self, task: dict) -> None:
 
-        task_id = task.get_task_id(task_name)
+        task_id = str(task["id"])
+
         card = ctk.CTkFrame(self.listFrame, corner_radius=10, height=72,fg_color=("gray90", "gray17"))
         card.pack(fill="x",pady=4)
         card.pack_propagate(False)
-        self._cardWidgets[task.get_task_id(task_name)] = card
+        self._cardWidgets[task_id] = card
 
+        #Click to Select
         card.bind("<Button-1",lambda e, tid=task_id: self.select(tid))
-        p_color = PRIORITY_COLORS.get("gray","gray")
 
+        #Priority stripe
+        p_color = PRIORITY_COLORS.get(task.get("priority","low"),"gray","gray")
 
+        stripe = ctk.CTkFrame(card, width=6, fg_color=p_color,corner_radius=3)
+        stripe.place(x=6,y=10, relheight=0.7)
+
+        #Title and metadata
+        info = ctk.CTkFrame(card,fg_color="transparent")
+        info.place(x=22, y=8, relwidth=0.72, relheight=0.8)
+
+        title_lbl = ctk.CTkLabel(info, text=task["task_name"], anchor="w", font=ctk.CTkFont(size=14,weight="bold"))
+
+        title_lbl.pack(fill="x")
+        title_lbl.bind("<Button-1>", lambda e, tid=task_id: self.select(tid))
+
+        #Status Label
+        status = task.get("status","not_started")
+        status_text = STATUS_LABEL.get(status,status)
+
+        meta = f"{status_text} | {task.get("priority","low").title()} priority"
+
+        if task.get("due_date"):
+            meta += f" | due{task["due_date"]}" 
+
+        meta_lbl = ctk.CTkLabel(
+            info, 
+            text=meta,
+            anchor="w",
+            font=ctk.CTkFont(size=11),
+            text_color="gray"
+        )
+        meta_lbl.pack(fill="x")
+        meta_lbl.bind(
+            "<Button-1>", lambda e, tid=task_id: self.select(tid)
+            )
+
+        #Status pill
+        pill = ctk.CTkLabel(
+            card,
+            text=status_text,
+            width=90,
+            font=ctk.CTkFont(size=11),
+            fg_color=("#ddd","#333"),
+            corner_radius=3
+            )
+        
+        pill.place(relx=0.97,rely=0.5,anchor="e")
+        pill.bind(
+            "<Button-1>", lambda e, tid=task_id: self.select(tid)
+        )
+
+    def select(self, task_id: str) -> None:
+        self.selected_id(task_id)
+        self.highlight(task_id)
+
+    def highlight(self, task_id: str) -> None:
+        for tid, card in self._cardWidgets.items():
+            if tid == task_id:
+                card.configure(fg_color=("#cde4ff,#1e3a5f"), 
+                               border_width=1, border_color=("#4a90d9","#4a90d9"))
+            else:
+                card.configure(fg_color=("gray90", "gray17"),
+                               border_width=0)
+    
+    def _add(self) -> None:
+        TaskDialog(self,title="Add Task", on_save=self._saveNow)
+
+    def _update(self) -> None:
+        if not self.selected_id:
+            messagebox.showinfo("Update Task", "Select a task first, silly!!")
+            return
+        task = task.data.get_one_task(self.selected_id)
+
+        if task:
+            TaskDialog(self, title="Update Task", task=task, on_save=self._save_edit)
+
+    def _delete(self, task: dict) -> None:
+        if not self.selected_id:
+            messagebox.showinfo("Delete Task", "Select a task to delete!!")
+            return
+        task = self.data.delete_task(self.selected_id)
+        
+        if not task:
+            return
+        
+        if messagebox.askyesno("Delete Task", f"Delete {task["task_name"]}?"):
+            self.data.delete_task(self.selected_id)
+            self.selected_id = None
+            self.refresh()
+            self.app.refresh_all()
+    
+    def _saveNow(self, fields: dict) -> None:
+        self.data.
+    
+class TaskDialog(ctk.CTkToplevel):
+    pass

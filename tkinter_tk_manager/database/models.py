@@ -15,9 +15,7 @@ def dict_factory(cursor,row):
         d[col[0]] = row[idx]
     return d
 
-DATABASE = "productivity.db"
-
-class DatabaseManager():
+class DatabaseManager:
 
     def __init__(self, db_filename="./productivity.db",sql_file="./schemas.sql"):
         self.db = db_filename

@@ -29,7 +29,7 @@ from pytablericons import TablerIcons, OutlineIcon
 
 from ui.navigation.navigation_bar import NavigationBar
 from ui.components.button import Button
-
+from database.models import DatabaseManager
 # from ui.components.add_model import AddModel 
 # from ui.components.update_model import UpdateModel
 # from ui.components.delete_model import DeleteModel
@@ -63,7 +63,8 @@ class ProductivityApp(ctk.CTk):
     # Configure the main functional area 
         ctk.set_appearance_mode("light")
         ctk.set_default_color_theme("blue")
-
+        
+        self.data = DatabaseManager()
         self._buildMenu()
 
         # Main Content Frame

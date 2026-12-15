@@ -51,7 +51,3 @@ CREATE TABLE IF NOT EXISTS completed_goals(
     notes TEXT,
 
 )
-
--- Column migrations are handled in db.go runMigrations()
--- ALTER TABLE initial_tasks ADD COLUMN category TEXT;
--- ALTER TABLE completed_tasks ADD COLUMN category TEXT;
