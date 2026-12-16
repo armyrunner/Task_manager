@@ -1,53 +1,56 @@
 -- Task Table
 CREATE TABLE IF NOT EXISTS tasks(
-    id INTEGER PRIMARY KEY,
-    task_name TEXT,
-    task_description TEXT,
-    category TEXT,
-    due_date TEXT,
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    category TEXT, -- Work, Home, Church etc..
+    due_date TEXT NOT NULL,
     start_date TEXT,
     finish_date TEXT,
-    status TEXT,
-    priority TEXT,
+    status TEXT, -- Not Started, In Progress, Completed
+    priority TEXT, -- Low, Medium, High
     notes TEXT
     );
 
 -- Completed Task Table				
 CREATE TABLE IF NOT EXISTS completed_tasks(
-    id INTEGER PRIMARY KEY,
-    task_id INTEGER,
-    task_name TEXT,
-    task_description TEXT,
-    category TEXT,
-    due_date TEXT,
+    id TEXT PRIMARY KEY NOT NULL,
+    task_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    category TEXT, -- Work, Home, Church etc..
+    due_date TEXT NOT NULL,
     start_date TEXT,
     finish_date TEXT,
-    status TEXT,
-    priority TEXT,
+    status TEXT, -- Not Started, In Progress, Completed
+    priority TEXT, -- Low, Medium, High
     notes TEXT
+    FORIEGN KEY (task_id) REFERENCES task(id)
     );
 
 CREATE TABLE IF NOT EXISTS goals(
-    id INTEGER PRIMARY KEY,
-    name TEXT,
-    description TEXT,
-    type TEXT, -- Short, Mid, Long term 
-    target_date TEXT,
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    type TEXT NOT NULL, -- Short, Mid, Long term 
+    target_date TEXT NOT NULL,
+    start_date TEXT,
     finish_date TEXT,
-    status TEXT,
+    status TEXT, -- Not Started, In Progress, Completed
     notes TEXT,
 
 )
 
 CREATE TABLE IF NOT EXISTS completed_goals(
-    id INTEGER PRIMARY KEY,
-    goals_id INTEGER,
-    name TEXT,
-    description TEXT,
-    type TEXT, -- Short, Mid, Long term 
-    target_date TEXT,
+    id TEXT PRIMARY KEY NOT NULL,
+    goals_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    type TEXT NOT NULL, -- Short, Mid, Long term 
+    target_date TEXT NOT NULL,
+    start_date TEXT,
     finish_date TEXT,
-    status TEXT,
+    status TEXT, -- Not Started, In Progress, Completed
     notes TEXT,
-
+    FORIEGN KEY (goals_id) REFERENCES goals(id)
 )

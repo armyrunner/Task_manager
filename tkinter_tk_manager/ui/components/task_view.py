@@ -9,7 +9,7 @@ import customtkinter as ctk
 from tkinter import messagebox
 from __future__ import annotations
 from ui.components.model_view import ModelView
-from database.models import DatabaseManager as data
+from database.connection import DatabaseManager as data
 from pytablericons import TablerIcons, OutlineIcon
 from CTkDatePicker import CTkDatePicker
 

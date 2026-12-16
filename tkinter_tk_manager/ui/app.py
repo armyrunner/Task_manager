@@ -29,7 +29,7 @@ from pytablericons import TablerIcons, OutlineIcon
 
 from ui.navigation.navigation_bar import NavigationBar
 from ui.components.button import Button
-from database.models import DatabaseManager
+from database.connection import DatabaseManager
 # from ui.components.add_model import AddModel 
 # from ui.components.update_model import UpdateModel
 # from ui.components.delete_model import DeleteModel
